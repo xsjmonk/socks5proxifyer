@@ -206,7 +206,7 @@ if ($VerifyConfigurationSchema) {
         if ($classIndex + 1 -lt $classMatches.Count) { $blockEnd = $classMatches[$classIndex + 1].Index }
         $classText = $models.Substring($blockStart, $blockEnd - $blockStart)
 
-        $properties = @([regex]::Matches($classText, '(?m)\[JsonProperty\("([^"]+)"[^\r\n]*\]\s*public\s+[^\r\n]*?\s(\w+)\s*\{'))
+        $properties = @([regex]::Matches($classText, '(?m)\[JsonProperty\("([^"]+)"[^\r\n]*\]\s*(?:\[[^\r\n]*\]\s*)*public\s+[^\r\n]*?\s(\w+)\s*\{'))
         $declaredProperties += $properties.Count
         if ($properties.Count -eq 0) { continue }
 

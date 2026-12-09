@@ -245,6 +245,7 @@ fork (`origin/main`) after every merge unless the owner changes them:
   `ProxiFyre/NativeDependencyLoader.cs`, `ProxiFyre/ProxiFyre.csproj`,
   `ProxiFyre/app.ico`;
 - `ProxiFyreUI/**` and `ProxiFyreUILauncher/**`.
+- `docs/gui.md` (it documents the fork GUI, so take the fork version).
 
 Upstream differs here: its `ProxiFyre/Program.cs` is a console Topshelf `Exe`
 targeting .NET Framework 4.7.2, and its `ProxiFyreUI/Forms/MainForm.cs` is not
@@ -277,6 +278,8 @@ target. A clean auto-merge took it with no conflict, so the engine window showed
 only its own startup lines and the service log never appeared. Because this is
 not a conflict, the merge tooling does not flag it. After every merge, check
 `ProxiFyre/NLog.config` against this rule, and do not accept upstream's version.
+The shipped file is also pinned. `LoggingConfigurationSha256` in `ProxiFyreUI/Infrastructure/EngineLocator.cs` must equal the SHA-256 of `ProxiFyre/NLog.config`; Release builds treat a shipped logging config with a different hash as untrusted, so the GUI cannot use the engine. Whenever the fork changes `NLog.config`, update that pin in the same change. `ShippedLoggingConfigurationMatchesIntegrityPinAndChangesAreRejected` fails when they differ. Do not accept an upstream pin for a file the fork has changed.
+
 ## Feature contract (README)
 
 `README.md` (fork version) lists user-visible features. Each one is a merge
@@ -341,6 +344,14 @@ Anti-patterns that happened:
    file a UI depends on under GUI authority, and check it after the merge (see
    "Engine window logging").
 
+10. **Config feature without its engine half.** Upstream's per-rule `enabled` flag
+   was acted on in upstream `ProxiFyre/Program.cs` (skip disabled rules). The fork
+   replaces that file, so the fork engine still registered disabled rules while the
+   model, validator, and docs said they were skipped. Best practice: for each
+   upstream configuration feature, find where the runtime acts on it, port that
+   behavior into fork-owned code (here `ProxyRuleRegistrationCoordinator`), and test
+   the JSON → validate → normalize → register path with a fake engine.
+
 Best practices to follow:
 
 - Clone rules through `ConfigurationSerializer.CloneRule` (JSON round trip), as
@@ -350,6 +361,10 @@ Best practices to follow:
 - Keep the native enforcement chain intact: `Socksifier.cpp` →
   `socksify_unmanaged.cpp` → `dip_should_redirect_for` → `socks_local_router`
   `redirect_decider_`. Check each link after a merge; a missing link is silent.
+- Conflict policy: when an upstream feature would conflict with fork code, keeping
+  the fork's default is acceptable. Record the gap in the merge notes. Do not merge a
+  conflicting change just to close it. Features that do not conflict (for example a
+  skip in a fork-owned file) should be merged and supported.
 - Keep the policy seam narrow: `socksify/policy/POLICY-INTEGRATION.md` names
   the three `normalize_process_key` call sites that must survive a merge.
 - Keep generated and build output untracked (`external/`, `Build/`,

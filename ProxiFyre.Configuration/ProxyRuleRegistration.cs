@@ -85,6 +85,14 @@ namespace ProxiFyre.Configuration
             {
                 result.RuleHandles.Add(new IntPtr(-1));
                 var rule = rules[index] ?? new ProxyRule();
+                if (!rule.Enabled)
+                {
+                    // A disabled rule is skipped at startup, as documented: no native proxy, no
+                    // associations, and no CIDRs. Its handle stays -1 so indices remain aligned.
+                    information?.Invoke(index, "disabled in configuration; skipped and not registered");
+                    continue;
+                }
+
                 var settings = CreateSettings(rule);
                 beforeAdd?.Invoke(index, settings);
 

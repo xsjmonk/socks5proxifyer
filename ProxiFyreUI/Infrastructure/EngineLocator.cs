@@ -309,7 +309,7 @@ namespace ProxiFyreUI.Infrastructure
         internal const string EngineConfigurationSha256 =
             "FEB7B159597D51A915D659A56599AA74D8B2104056B9E77F7FD9E1992600EEB4";
         internal const string LoggingConfigurationSha256 =
-            "59BAB15613E5F02C878C6BD2360F3169D324E888DE0DC4645F7C5960012E0DA0";
+            "BC73462D3A2B0AF0AF3B5283F184F5F3582D8A7DFE26DD7AA10D46D96F193E0C";
         private static readonly string[] DependencyFileNames =
         {
             "ProxiFyre.Configuration.dll",

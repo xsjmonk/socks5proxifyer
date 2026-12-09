@@ -208,6 +208,13 @@ namespace ProxiFyre
                 throw new InvalidOperationException(
                     "ProxiFyre configuration validation failed.");
 
+            // Informational validation notes (for example APP_PATTERN_BROAD) are written at Info level
+            // and above, like the other Info messages this service writes.
+            if (MapLogLevel(ConfigurationValueParser.GetLogLevel(configuration.LogLevel)) >= SocksifierLogLevel.Info)
+            {
+                foreach (var info in validation.Infos)
+                    LoggerInstance.Info("Configuration info {0}: {1}", info.Code, info.Message);
+            }
             foreach (var warning in validation.Warnings)
                 LoggerInstance.Warn(warning.Message);
 

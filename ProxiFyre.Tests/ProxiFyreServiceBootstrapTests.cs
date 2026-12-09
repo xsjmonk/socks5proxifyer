@@ -310,6 +310,66 @@ namespace ProxiFyre.Tests
             StringAssert.DoesNotContain("Build\\exe", launcher);
         }
 
+        [Test]
+        public void DisabledRuleIsNotRegisteredAndKeepsItsIndex()
+        {
+            var rules = new List<ProxyRule>
+            {
+                new ProxyRule {
+                    Socks5ProxyEndpoint = "127.0.0.1:1080",
+                    Enabled = false,
+                    AppNames = new List<string> { "rdcman" },
+                    IpRanges = new List<string> { "192.168.100.0/24" }
+                },
+                new ProxyRule {
+                    Socks5ProxyEndpoint = "192.168.250.3:1080",
+                    AppNames = new List<string> { "mstsc" },
+                    IpRanges = new List<string> { "192.168.100.0/24" }
+                }
+            };
+            var fake = new FakeProxyEngine(new IntPtr(1));
+            var endpoints = new List<string>();
+            var information = new List<string>();
+
+            var result = new ProxyRuleRegistrationCoordinator().Register(
+                rules, fake,
+                (index, settings) => endpoints.Add(settings.Endpoint),
+                null,
+                (index, message) => information.Add(index + ":" + message));
+
+            CollectionAssert.AreEqual(new[] { "192.168.250.3:1080" }, endpoints);
+            Assert.That(fake.AddCount, Is.EqualTo(1));
+            Assert.That(fake.AssociationCount, Is.EqualTo(1));
+            CollectionAssert.AreEqual(new[] { "mstsc" }, fake.CidrProcesses);
+            Assert.That(result.RuleHandles.Count, Is.EqualTo(2));
+            Assert.That(result.RuleHandles[0].ToInt64(), Is.EqualTo(-1));
+            Assert.That(result.RuleHandles[1].ToInt64(), Is.EqualTo(1));
+            Assert.That(result.AllRequiredRulesRegistered, Is.True);
+            Assert.That(information.Count, Is.EqualTo(3));
+            StringAssert.StartsWith("0:", information[0]);
+            StringAssert.Contains("skipped", information[0]);
+        }
+
+        [Test]
+        public void EnabledFlagFromJsonControlsWhichRulesReachTheEngine()
+        {
+            var json = "{\"proxies\":[" +
+                "{\"enabled\":false,\"appNames\":[\"idea64\"],\"socks5ProxyEndpoint\":\"127.0.0.1:1080\",\"ipRanges\":[\"192.168.100.0/24\"]}," +
+                "{\"appNames\":[\"rdcman\"],\"socks5ProxyEndpoint\":\"127.0.0.1:1081\",\"ipRanges\":[\"192.168.100.0/24\"]}]}";
+            var configuration = new ConfigurationSerializer().Deserialize(json);
+            Assert.That(new ConfigurationValidator().Validate(configuration).HasErrors, Is.False);
+            var normalized = new ConfigurationNormalizer().Normalize(configuration);
+            Assert.That(normalized.Proxies[0].Enabled, Is.False);
+            var fake = new FakeProxyEngine(new IntPtr(1));
+
+            new ProxyRuleRegistrationCoordinator().Register(
+                normalized.Proxies, fake, null, null, null);
+
+            Assert.That(fake.AddCount, Is.EqualTo(1));
+            Assert.That(fake.AssociationCount, Is.EqualTo(1));
+            CollectionAssert.AreEqual(new[] { "rdcman" }, fake.CidrProcesses);
+        }
+
         private sealed class FakeProxyEngine : IProxyEngineBoundary
         {
             private readonly IntPtr _result;

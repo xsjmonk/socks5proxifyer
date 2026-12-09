@@ -73,3 +73,6 @@ socksify/socksify/
 socksify/Win32/
 socksify/ARM64/
 *.aps
+
+# Python bytecode from scripts/*.py
+__pycache__/
