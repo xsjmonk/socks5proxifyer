@@ -1,6 +1,8 @@
 // ReSharper disable CppClangTidyPerformanceNoIntToPtr
 #pragma once
 
+#include "peer_teardown.h"
+
 namespace proxy
 {
     /**
@@ -568,7 +570,12 @@ namespace proxy
 
                     if (shutdown(local_socket_, SD_BOTH) == SOCKET_ERROR) {
                         const auto error = WSAGetLastError();
-                        NETLIB_WARNING("close_client: shutdown(local_socket_) failed: {}", error);
+                        if (is_peer_teardown_error(error)) {
+                            NETLIB_DEBUG("close_client: shutdown(local_socket_) after the peer ended the connection: {}", error);
+                        }
+                        else {
+                            NETLIB_WARNING("close_client: shutdown(local_socket_) failed: {}", error);
+                        }
                     }
                     else {
                         NETLIB_DEBUG("close_client: Local socket shutdown successful");
@@ -619,7 +626,12 @@ namespace proxy
 
                     if (shutdown(remote_socket_, SD_BOTH) == SOCKET_ERROR) {
                         const auto error = WSAGetLastError();
-                        NETLIB_WARNING("close_client: shutdown(remote_socket_) failed: {}", error);
+                        if (is_peer_teardown_error(error)) {
+                            NETLIB_DEBUG("close_client: shutdown(remote_socket_) after the peer ended the connection: {}", error);
+                        }
+                        else {
+                            NETLIB_WARNING("close_client: shutdown(remote_socket_) failed: {}", error);
+                        }
                     }
                     else {
                         NETLIB_DEBUG("close_client: Remote socket shutdown successful");
@@ -661,7 +673,12 @@ namespace proxy
 
                     if (shutdown(remote_socket_, SD_BOTH) == SOCKET_ERROR) {
                         const auto error = WSAGetLastError();
-                        NETLIB_WARNING("close_client: shutdown(remote_socket_) failed: {}", error);
+                        if (is_peer_teardown_error(error)) {
+                            NETLIB_DEBUG("close_client: shutdown(remote_socket_) after the peer ended the connection: {}", error);
+                        }
+                        else {
+                            NETLIB_WARNING("close_client: shutdown(remote_socket_) failed: {}", error);
+                        }
                     }
                     else {
                         NETLIB_DEBUG("close_client: Remote socket shutdown successful");
@@ -712,7 +729,12 @@ namespace proxy
 
                     if (shutdown(local_socket_, SD_BOTH) == SOCKET_ERROR) {
                         const auto error = WSAGetLastError();
-                        NETLIB_WARNING("close_client: shutdown(local_socket_) failed: {}", error);
+                        if (is_peer_teardown_error(error)) {
+                            NETLIB_DEBUG("close_client: shutdown(local_socket_) after the peer ended the connection: {}", error);
+                        }
+                        else {
+                            NETLIB_WARNING("close_client: shutdown(local_socket_) failed: {}", error);
+                        }
                     }
                     else {
                         NETLIB_DEBUG("close_client: Local socket shutdown successful");
@@ -1220,7 +1242,12 @@ namespace proxy
                         if (post_send(remote_socket_, &remote_send_buf_, &io_context_send_to_remote_) == SOCKET_ERROR)
                         {
                             const auto error = WSAGetLastError();
-                            NETLIB_WARNING("process_receive_buffer_complete: WSASend to remote failed: {}", error);
+                            if (is_peer_teardown_error(error)) {
+                                NETLIB_DEBUG("process_receive_buffer_complete: remote peer ended the connection during WSASend: {}", error);
+                            }
+                            else {
+                                NETLIB_WARNING("process_receive_buffer_complete: WSASend to remote failed: {}", error);
+                            }
                             // Close connection to remote peer in case of error
                             close_client<true>(false, false);
                         }
@@ -1270,7 +1297,12 @@ namespace proxy
                         if (post_recv(local_socket_, &local_recv_buf_, &io_context_recv_from_local_) == SOCKET_ERROR)
                         {
                             const auto error = WSAGetLastError();
-                            NETLIB_WARNING("process_receive_buffer_complete: WSARecv from local failed: {}", error);
+                            if (is_peer_teardown_error(error)) {
+                                NETLIB_DEBUG("process_receive_buffer_complete: local client ended the connection during WSARecv: {}", error);
+                            }
+                            else {
+                                NETLIB_WARNING("process_receive_buffer_complete: WSARecv from local failed: {}", error);
+                            }
                             // Close connection to local peer in case of error
                             close_client<true>(true, true);
                         }
@@ -1303,7 +1335,12 @@ namespace proxy
                         if (post_send(local_socket_, &local_send_buf_, &io_context_send_to_local_) == SOCKET_ERROR)
                         {
                             const auto error = WSAGetLastError();
-                            NETLIB_WARNING("process_receive_buffer_complete: WSASend to local failed: {}", error);
+                            if (is_peer_teardown_error(error)) {
+                                NETLIB_DEBUG("process_receive_buffer_complete: local client ended the connection during WSASend: {}", error);
+                            }
+                            else {
+                                NETLIB_WARNING("process_receive_buffer_complete: WSASend to local failed: {}", error);
+                            }
                             // Close connection to local peer in case of error
                             close_client<true>(false, true);
                         }
@@ -1354,7 +1391,12 @@ namespace proxy
                         if (post_recv(remote_socket_, &remote_recv_buf_, &io_context_recv_from_remote_) == SOCKET_ERROR)
                         {
                             const auto error = WSAGetLastError();
-                            NETLIB_WARNING("process_receive_buffer_complete: WSARecv from remote failed: {}", error);
+                            if (is_peer_teardown_error(error)) {
+                                NETLIB_DEBUG("process_receive_buffer_complete: remote peer ended the connection during WSARecv: {}", error);
+                            }
+                            else {
+                                NETLIB_WARNING("process_receive_buffer_complete: WSARecv from remote failed: {}", error);
+                            }
                             // Close connection to remote peer in case of error
                             close_client<true>(true, false);
                         }
