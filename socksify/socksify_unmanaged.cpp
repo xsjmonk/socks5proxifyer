@@ -397,6 +397,21 @@ bool socksify_unmanaged::associate_process_name_to_proxy(const std::wstring& pro
 }
 
 /**
+ * @brief Sets the includeChildren flag of a proxy.
+ * @param proxy_id The handle of the proxy.
+ * @param include_children True to route descendants of matched processes through it.
+ * @return True if the flag was applied, false otherwise.
+ */
+bool socksify_unmanaged::set_include_children(const LONG_PTR proxy_id, const bool include_children) const
+{
+    // Decode the one-based managed handle back to the native zero-based index (see add_socks5_proxy).
+    // 0 and -1 are never valid handles, so they are rejected rather than applied to proxy 0.
+    if (proxy_id <= 0)
+        return false;
+    return proxy_->set_proxy_include_children(static_cast<size_t>(proxy_id - 1), include_children);
+}
+
+/**
  * @brief Associates a process name to the exclusion list.
  * @param process_name The process name to associate.
  * @return True if addition was successful, false otherwise.
@@ -430,8 +445,10 @@ bool socksify_unmanaged::set_dns_routing(const dns_routing_mode_mx mode, const L
     settings.mode = mode == dns_routing_mode_mx::proxy
         ? proxy::dns_routing_mode::proxy
         : proxy::dns_routing_mode::direct;
-    if (proxy_id >= 0)
-        settings.proxy_id = static_cast<size_t>(proxy_id);
+    // Decode the one-based managed handle back to the native zero-based index (see add_socks5_proxy).
+    // -1 (no proxy created) and 0 leave proxy_id unset, so Proxy mode fails closed.
+    if (proxy_id > 0)
+        settings.proxy_id = static_cast<size_t>(proxy_id - 1);
     settings.server_override = server_override;
 
     return proxy_->set_dns_routing(settings);

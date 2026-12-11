@@ -370,6 +370,50 @@ namespace ProxiFyre.Tests
             CollectionAssert.AreEqual(new[] { "rdcman" }, fake.CidrProcesses);
         }
 
+        [Test]
+        public void IncludeChildrenFromJsonReachesTheEngineOnlyForEnabledRules()
+        {
+            var json = "{\"proxies\":[" +
+                "{\"appNames\":[\"codex\"],\"includeChildren\":true,\"socks5ProxyEndpoint\":\"127.0.0.1:1080\"}," +
+                "{\"enabled\":false,\"appNames\":[\"idea64\"],\"includeChildren\":true,\"socks5ProxyEndpoint\":\"127.0.0.1:1081\"}," +
+                "{\"appNames\":[\"rdcman\"],\"socks5ProxyEndpoint\":\"127.0.0.1:1082\"}]}";
+            var configuration = new ConfigurationSerializer().Deserialize(json);
+            Assert.That(new ConfigurationValidator().Validate(configuration).HasErrors, Is.False);
+            var normalized = new ConfigurationNormalizer().Normalize(configuration);
+            Assert.That(normalized.Proxies[0].IncludeChildren, Is.True);
+            Assert.That(normalized.Proxies[1].Enabled, Is.False);
+            var fake = new FakeProxyEngine(new IntPtr(1));
+
+            new ProxyRuleRegistrationCoordinator().Register(
+                normalized.Proxies, fake, null, null, null);
+
+            // The disabled rule is not registered at all, and rule 3 has no includeChildren, so only
+            // rule 1 asks the engine for child-process tracking.
+            Assert.That(fake.AddCount, Is.EqualTo(2));
+            CollectionAssert.AreEqual(new[] { true }, fake.IncludeChildrenFlags);
+        }
+
+        [Test]
+        public void IncludeChildrenWithIpRangesIsReportedAndRangesStillApplyToTheRule()
+        {
+            var json = "{\"proxies\":[" +
+                "{\"appNames\":[\"codex\"],\"includeChildren\":true,\"ipRanges\":[\"10.0.0.0/8\"]," +
+                "\"socks5ProxyEndpoint\":\"127.0.0.1:1080\"}]}";
+            var configuration = new ConfigurationSerializer().Deserialize(json);
+            var validation = new ConfigurationValidator().Validate(configuration);
+            Assert.That(validation.IsValid, Is.True, "a warning, not an error");
+            Assert.That(validation.Issues.Any(issue => issue.Code == "INCLUDE_CHILDREN_IP_RANGES_NOT_INHERITED"), Is.True);
+            var normalized = new ConfigurationNormalizer().Normalize(configuration);
+            var fake = new FakeProxyEngine(new IntPtr(1));
+
+            new ProxyRuleRegistrationCoordinator().Register(
+                normalized.Proxies, fake, null, null, null);
+
+            // The ranges still apply to the rule's own application; its children are the reported gap.
+            CollectionAssert.AreEqual(new[] { "codex" }, fake.CidrProcesses);
+            CollectionAssert.AreEqual(new[] { true }, fake.IncludeChildrenFlags);
+        }
+
         private sealed class FakeProxyEngine : IProxyEngineBoundary
         {
             private readonly IntPtr _result;
@@ -379,6 +423,7 @@ namespace ProxiFyre.Tests
             public int CidrCount { get; private set; }
             public readonly List<string> CidrProcesses = new List<string>();
             public readonly List<string> CidrValues = new List<string>();
+            public readonly List<bool> IncludeChildrenFlags = new List<bool>();
 
             public FakeProxyEngine(IntPtr result) { _result = result; }
             public FakeProxyEngine(IntPtr result, bool rejectCidrs)
@@ -408,6 +453,12 @@ namespace ProxiFyre.Tests
             }
 
             public bool ExcludeProcessName(string processName) { return true; }
+
+            public bool SetIncludeChildren(IntPtr handle, bool includeChildren)
+            {
+                IncludeChildrenFlags.Add(includeChildren);
+                return true;
+            }
         }
 
         private sealed class SequenceProxyEngine : IProxyEngineBoundary
@@ -437,6 +488,8 @@ namespace ProxiFyre.Tests
             }
 
             public bool ExcludeProcessName(string processName) { return true; }
+
+            public bool SetIncludeChildren(IntPtr handle, bool includeChildren) { return true; }
         }
     }
 }

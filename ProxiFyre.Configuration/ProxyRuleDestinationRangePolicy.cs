@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 
@@ -62,6 +63,58 @@ namespace ProxiFyre.Configuration
                 return null;
 
             return new List<string>(ipRanges);
+        }
+
+        /// <summary>
+        /// Reports every invalid ipRanges entry of a rule as IP_RANGE_INVALID. Called from the shared
+        /// validator so the fork's range rules stay in this file and do not add lines to the shared code.
+        /// </summary>
+        public static void ValidateRanges(
+            IList<string> ipRanges,
+            string prefix,
+            int? ruleIndex,
+            ICollection<ValidationIssue> issues)
+        {
+            if (ipRanges == null)
+                return;
+
+            for (var rangeIndex = 0; rangeIndex < ipRanges.Count; rangeIndex++)
+            {
+                string reason;
+                if (!TryValidate(ipRanges[rangeIndex], out reason))
+                {
+                    issues.Add(new ValidationIssue(
+                        ValidationSeverity.Error,
+                        "IP_RANGE_INVALID",
+                        "The destination range " + reason + ".",
+                        prefix + ".ipRanges[" + rangeIndex + "]",
+                        ruleIndex));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Warns when includeChildren is on for a rule that also has ipRanges. The ranges apply only to the
+        /// applications named in the rule, so a child process that inherits the proxy has none of its own.
+        /// </summary>
+        public static void WarnIfIncludeChildrenIgnoresRanges(
+            IList<string> ipRanges,
+            bool ruleEnabled,
+            string path,
+            int? ruleIndex,
+            ICollection<ValidationIssue> issues)
+        {
+            if (!ruleEnabled || ipRanges == null || !ipRanges.Any(range => !string.IsNullOrWhiteSpace(range)))
+                return;
+
+            issues.Add(new ValidationIssue(
+                ValidationSeverity.Warning,
+                "INCLUDE_CHILDREN_IP_RANGES_NOT_INHERITED",
+                "ipRanges restrict only the applications named in this rule. A child process inherits the proxy " +
+                "through includeChildren but has no destination ranges of its own, so it uses this proxy for every " +
+                "destination. To restrict it too, list the child process in appNames.",
+                path,
+                ruleIndex));
         }
     }
 }

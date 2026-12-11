@@ -31,42 +31,42 @@ WiX 6 runs WixStdBA in a separate process, whose window does not inherit `Bundle
 
 ## Architecture-specific artifacts
 
-For version `2.9.0`, the packaging script emits these four current-version files beneath `bin\installer\<x86|x64|ARM64>\Release\`:
+For version `2.10.0`, the packaging script emits these four current-version files beneath `bin\installer\<x86|x64|ARM64>\Release\`:
 
 ```text
-ProxiFyre-2.9.0-win-x86.msi
-ProxiFyre-2.9.0-win-x86.msi.sha256
-ProxiFyre-2.9.0-win-x86-setup.exe
-ProxiFyre-2.9.0-win-x86-setup.exe.sha256
+ProxiFyre-2.10.0-win-x86.msi
+ProxiFyre-2.10.0-win-x86.msi.sha256
+ProxiFyre-2.10.0-win-x86-setup.exe
+ProxiFyre-2.10.0-win-x86-setup.exe.sha256
 ```
 
 The x64 and ARM64 directories use `x64` and `arm64` in the corresponding filenames. Use the package matching the machine's native Windows architecture. The bootstrapper checks that architecture before acquisition because Windows Packet Filter is a kernel driver; for example, the x86 setup deliberately does not use Windows' x86 emulation on an x64 machine. All five first-party architecture-bound runtime PE files (`ProxiFyre.exe`, the native UI host, both managed assemblies, and `socksify.dll`) plus the two native setup-helper DLLs are checked against the requested architecture before packaging.
 
 WiX materializes the verified, uncompressed Visual C++ and Windows Packet Filter source payloads while linking the bundle. The packaging script confines those layout byproducts to its guarded temporary staging directory and deletes them after validation. The script creates only the four current-version `ProxiFyre-*` files above; it does not clean unrelated or older files already in the selected output directory, and `-Force` replaces only those exact four paths. It refuses to build when either external prerequisite filename is already present in that directory so a stale layout cannot silently become an offline package. Setup must acquire missing prerequisites from their pinned official URLs or find them in Burn's package cache.
 
-For the `v2.9.0` tag, the release workflow publishes exactly these 18 build assets; GitHub also adds its two standard source-code archives:
+For the `v2.10.0` tag, the release workflow publishes exactly these 18 build assets; GitHub also adds its two standard source-code archives:
 
 ```text
-ProxiFyre-v2.9.0-x86.zip
-ProxiFyre-v2.9.0-x86.zip.sha256
-ProxiFyre-2.9.0-win-x86.msi
-ProxiFyre-2.9.0-win-x86.msi.sha256
-ProxiFyre-2.9.0-win-x86-setup.exe
-ProxiFyre-2.9.0-win-x86-setup.exe.sha256
+ProxiFyre-v2.10.0-x86.zip
+ProxiFyre-v2.10.0-x86.zip.sha256
+ProxiFyre-2.10.0-win-x86.msi
+ProxiFyre-2.10.0-win-x86.msi.sha256
+ProxiFyre-2.10.0-win-x86-setup.exe
+ProxiFyre-2.10.0-win-x86-setup.exe.sha256
 
-ProxiFyre-v2.9.0-x64.zip
-ProxiFyre-v2.9.0-x64.zip.sha256
-ProxiFyre-2.9.0-win-x64.msi
-ProxiFyre-2.9.0-win-x64.msi.sha256
-ProxiFyre-2.9.0-win-x64-setup.exe
-ProxiFyre-2.9.0-win-x64-setup.exe.sha256
+ProxiFyre-v2.10.0-x64.zip
+ProxiFyre-v2.10.0-x64.zip.sha256
+ProxiFyre-2.10.0-win-x64.msi
+ProxiFyre-2.10.0-win-x64.msi.sha256
+ProxiFyre-2.10.0-win-x64-setup.exe
+ProxiFyre-2.10.0-win-x64-setup.exe.sha256
 
-ProxiFyre-v2.9.0-ARM64.zip
-ProxiFyre-v2.9.0-ARM64.zip.sha256
-ProxiFyre-2.9.0-win-arm64.msi
-ProxiFyre-2.9.0-win-arm64.msi.sha256
-ProxiFyre-2.9.0-win-arm64-setup.exe
-ProxiFyre-2.9.0-win-arm64-setup.exe.sha256
+ProxiFyre-v2.10.0-ARM64.zip
+ProxiFyre-v2.10.0-ARM64.zip.sha256
+ProxiFyre-2.10.0-win-arm64.msi
+ProxiFyre-2.10.0-win-arm64.msi.sha256
+ProxiFyre-2.10.0-win-arm64-setup.exe
+ProxiFyre-2.10.0-win-arm64-setup.exe.sha256
 ```
 
 Installer filenames use the normalized lowercase architecture tokens `x86`, `x64`, and `arm64`. ZIP filenames retain the workflow matrix labels `x86`, `x64`, and `ARM64` and include the leading `v` from the release tag. Pull-request and manual non-tag runs use `ProxiFyre-ci-<run-id>-<matrix-platform>.zip` instead; they never publish a GitHub release. No release asset contains an offline copy of the Visual C++ or Windows Packet Filter installers.
@@ -153,7 +153,9 @@ At build time the packaging script downloads the pinned asset over HTTPS from it
 
 At installation time Burn reads Microsoft's `HKLM\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\<architecture>` values and checks native `ucrtbase.dll`, `msvcp140.dll`, `msvcp140_atomic_wait.dll`, `vcruntime140.dll`, and—on x64—`vcruntime140_1.dll` at the same floors used by the pinned VC redistributable. A complete compatible 14.44.35211-or-newer DLL set is skipped even if registration is absent. A missing or stale file forces the redistributable to run: current registration selects `/repair`, while missing or old registration selects `/install`. Burn verifies the SHA-512 bound into setup and runs the package quietly as a vital, permanent, shared machine prerequisite. A normal success continues the chain; a restart-required result stops before the ProxiFyre MSI so pending DLL replacements cannot trip its launch condition, and setup succeeds when rerun after Windows restarts. A conflicting newer package is not accepted as success when the required files remain incomplete. Any other result also stops the chain. ProxiFyre never uninstalls this shared runtime.
 
-The standalone MSI cannot acquire the runtime. It performs declarative version searches for native `ucrtbase.dll` plus the architecture-specific VC DLLs in the Windows system directory and exits with an actionable message if the complete dependency is unavailable. x86 searches the native x86 `SystemFolder`; x64 and ARM64 search `System64Folder`, avoiding 32-bit filesystem redirection. Windows Installer compares file language when a file version exactly equals `Signature.MinVersion`, so the MSI encodes the language-independent VC minimum as the immediately preceding four-part value, `14.44.35210.65535`, and the UCRT minimum as `10.0.10239.65535`. The effective and user-facing requirements remain **14.44.35211.0** and **10.0.10240.0** respectively. This catches a missing or incomplete runtime even if stale registry detection exists.
+The standalone MSI cannot acquire the runtime. It performs declarative AppSearch checks for native `ucrtbase.dll` plus the architecture-specific VC DLLs in the Windows system directory and exits with an actionable message if the complete dependency is unavailable. x86 searches the native x86 `SystemFolder`; x64 and ARM64 search `System64Folder`, avoiding 32-bit filesystem redirection. Windows Installer compares file language when a file version exactly equals `Signature.MinVersion`, so the MSI encodes the language-independent VC minimum as the immediately preceding four-part value, `14.44.35210.65535`; the effective, user-facing requirement remains **14.44.35211.0**. This catches a missing or incomplete VC runtime even if stale registry detection exists.
+
+`ucrtbase.dll` is deliberately a **presence-only** search: its `Signature` row has a file name and no `MinVersion`, `MaxVersion`, size, date, or language. `msiexec.exe` is not manifested for Windows 8.1/10, and the file version it reads for a system-directory file whose version is `10.0.x` is reported as `6.2.x` (see [wixtoolset/issues#5824](https://github.com/wixtoolset/issues/issues/5824)), so a `10.0.10239.65535` floor rejected the real `ucrtbase.dll` on Windows 11 and made the standalone MSI fail with error 1603 at `LaunchConditions`. The Visual C++ `14.x` DLLs are not subject to that substitution and keep their version floors. Dropping the UCRT version floor does not weaken the check in practice: `ucrtbase.dll` is an inbox component of every Windows 10 and later release, and on Windows 7 through 8.1 it is only deployed by KB2999226 or the Visual C++ redistributable, so a present file is expected to be at or above the `10.0.10240.0` floor that Burn still enforces by version in the setup bundle (a manifested process, where the real version is returned).
 
 When the ProxiFyre bundle chains the MSI, Burn sets `BURNMSIINSTALL=1` and the bundle adds `PROXIFYRE_SETUP_CHAIN=1`; the MSI requires both markers before skipping only this redundant Visual C++ launch condition. Burn has already checked the same native file set and version floors before planning the MSI. If the initial check is false, Burn trusts exit code 0 from the pinned, vital redistributable as successful completion; it does not rerun file searches between chained packages. Restart and failure results stop or suspend the chain before the MSI. A normal standalone deployment and an unrelated Burn wrapper do not receive both markers automatically, so the MSI's own AppSearch prerequisite gate remains active.
 
@@ -201,7 +203,7 @@ Windows Packet Filter is a separate third-party product. Its licensing terms and
 Use the MSI directly only when the required .NET Framework, architecture-matched Visual C++ runtime, and Windows Packet Filter have already been provisioned:
 
 ```powershell
-msiexec.exe /i .\ProxiFyre-2.9.0-win-x64.msi
+msiexec.exe /i .\ProxiFyre-2.10.0-win-x64.msi
 ```
 
 On a clean machine without the compatible runtime files or registered driver/file version, the MSI exits with an actionable message directing the user to the setup executable and official prerequisite sources. It does not download prerequisites. It also never downloads .NET Framework: x86 and x64 packages require .NET Framework 4.7.2 or later, and the ARM64 package requires .NET Framework 4.8.1 or later.
@@ -210,9 +212,9 @@ Enterprise deployment can cache and validate .NET Framework and the official Vis
 
 ## Version source and release workflow
 
-`Directory.Build.props` is the repository's authoritative release-version source. For this release it defines `ProxiFyreReleaseVersion` as `2.9.0`, supplies that value as the default MSBuild `Version`, derives the four-part native resource tuple, and supplies the canonical repository identity. An explicit `/p:Version` remains available for controlled build and test scenarios, but the supported packaging script checks the `FileVersion` and `ProductVersion` of all five architecture-bound first-party runtime PE files and both native setup-helper DLLs against the same three-part value passed through `-Version`. It also verifies the MSI product version and Burn registration/display version. This prevents a package named for one release from silently containing binaries or setup helpers from another.
+`Directory.Build.props` is the repository's authoritative release-version source. For this release it defines `ProxiFyreReleaseVersion` as `2.10.0`, supplies that value as the default MSBuild `Version`, derives the four-part native resource tuple, and supplies the canonical repository identity. An explicit `/p:Version` remains available for controlled build and test scenarios, but the supported packaging script checks the `FileVersion` and `ProductVersion` of all five architecture-bound first-party runtime PE files and both native setup-helper DLLs against the same three-part value passed through `-Version`. It also verifies the MSI product version and Burn registration/display version. This prevents a package named for one release from silently containing binaries or setup helpers from another.
 
-The release workflow reads `ProxiFyreReleaseVersion` directly rather than deriving a version from an arbitrary tag. A publishing tag must match it byte-for-byte with one leading `v`: repository version `2.9.0` accepts only tag `v2.9.0`. Mismatched tags, extra leading zeroes, and prerelease suffixes fail before compilation. Windows Installer receives the canonical three-part value without `v`; prerelease versions are intentionally unsupported because MSI cannot preserve SemVer prerelease ordering safely.
+The release workflow reads `ProxiFyreReleaseVersion` directly rather than deriving a version from an arbitrary tag. A publishing tag must match it byte-for-byte with one leading `v`: repository version `2.10.0` accepts only tag `v2.10.0`. Mismatched tags, extra leading zeroes, and prerelease suffixes fail before compilation. Windows Installer receives the canonical three-part value without `v`; prerelease versions are intentionally unsupported because MSI cannot preserve SemVer prerelease ordering safely.
 
 Pull requests and manual `workflow_dispatch` runs build the same repository version but label their ZIPs `ci-<run-id>` and do not create a GitHub release. Tag builds run the x86, x64, and ARM64 Release matrix, run the managed test suite on the x64 leg, validate the unsigned payload and both installer packages on every leg, and upload the ZIP, MSI, online setup, and SHA-256 sidecars. The publishing job waits for all three architecture jobs, so a failed leg cannot create a partial release, then generates release notes and uses a draft-upload-publish sequence so the release is not exposed with a partial asset set. Repository-level GitHub release immutability, when enabled, remains a repository setting rather than something this workflow configures. The exact tag asset names are listed under [Architecture-specific artifacts](#architecture-specific-artifacts).
 
@@ -239,9 +241,9 @@ msbuild .\ProxiFyreSetupBootstrapper\ProxiFyreSetupBootstrapper.vcxproj -t:Resto
 msbuild .\ProxiFyreSetupEngineExtension\ProxiFyreSetupEngineExtension.vcxproj -t:Restore -v:minimal -p:RestoreLockedMode=true -p:RestoreConfigFile="$PWD\NuGet.Installer.Config"
 dotnet restore .\ProxiFyre.Installer\ProxiFyre.Installer.wixproj --configfile .\NuGet.Installer.Config --locked-mode
 dotnet restore .\ProxiFyre.Bundle\ProxiFyre.Bundle.wixproj --configfile .\NuGet.Installer.Config --locked-mode
-msbuild .\socksify.sln -t:Rebuild -v:minimal -p:Configuration=Release -p:Platform=x64 -p:Version=2.9.0
+msbuild .\socksify.sln -t:Rebuild -v:minimal -p:Configuration=Release -p:Platform=x64 -p:Version=2.10.0
 vstest.console.exe .\bin\tests\x64\Release\ProxiFyre.Tests.dll /TestAdapterPath:.\packages\NUnit3TestAdapter.4.6.0\build\net462 /Platform:x64
-pwsh -File .\scripts\Build-Installer.ps1 -Platform x64 -Version 2.9.0 -NoRestore
+pwsh -File .\scripts\Build-Installer.ps1 -Platform x64 -Version 2.10.0 -NoRestore
 ```
 
 Keep the three legacy `packages.config` restores separate from the locked native-helper and WiX restores. A solution-wide NuGet CLI restore does not preserve the reviewed restore boundary for the SDK-style installer projects. `NuGet.Installer.Config` and each package lock file constrain the two native setup helpers and both WiX projects to the reviewed package graph; `-NoRestore` is valid only after all four locked restores above succeed.
@@ -251,7 +253,7 @@ Repeat with `x86` and `ARM64`. Run architecture-specific tests only on a matchin
 ```powershell
 pwsh -File .\scripts\Build-Installer.ps1 `
   -Platform x64 `
-  -Version 2.9.0 `
+  -Version 2.10.0 `
   -WindowsPacketFilterMsiPath C:\staging\Windows.Packet.Filter.3.6.2.1.x64.msi `
   -VisualCppRedistributablePath C:\staging\VC_redist.x64.exe `
   -NoRestore
@@ -266,7 +268,7 @@ Alternatively, pass `-DownloadCacheDirectory <folder>`: a prerequisite found the
 Every published ZIP, MSI, and setup executable has a `.sha256` sidecar. `Build-Installer.ps1` writes the MSI and setup sidecars, and the release workflow writes the ZIP sidecar:
 
 ```powershell
-$artifact = '.\ProxiFyre-2.9.0-win-x64-setup.exe'
+$artifact = '.\ProxiFyre-2.10.0-win-x64-setup.exe'
 $expected = ((Get-Content "$artifact.sha256" -Raw) -split '\s+')[0].ToLowerInvariant()
 $actual = (Get-FileHash $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($actual -cne $expected) { throw "SHA-256 mismatch for $artifact" }

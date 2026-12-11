@@ -317,6 +317,11 @@ namespace ProxiFyre
                 return _engine.ExcludeProcessName(processName);
             }
 
+            public bool SetIncludeChildren(IntPtr handle, bool includeChildren)
+            {
+                return _engine.SetIncludeChildren(handle, includeChildren);
+            }
+
             private static SupportedProtocolsEnum MapProtocols(ProxyProtocolSelection selection)
             {
                 if (selection == ProxyProtocolSelection.Tcp)

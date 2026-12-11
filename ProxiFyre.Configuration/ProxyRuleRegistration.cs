@@ -59,6 +59,7 @@ namespace ProxiFyre.Configuration
         bool AssociateProcessNameToProxy(string processName, IntPtr handle);
         bool IncludeProcessDestinationCidr(string processName, string cidr);
         bool ExcludeProcessName(string processName);
+        bool SetIncludeChildren(IntPtr handle, bool includeChildren);
     }
 
     /// <summary>
@@ -138,6 +139,19 @@ namespace ProxiFyre.Configuration
                                 index,
                                 "rule " + (index + 1) + " rejected CIDR " + cidr + " for process " + appName);
                     }
+                }
+
+                // Child-process inheritance (includeChildren). The engine tracks processes only for a
+                // proxy whose rule sets this, and it must be set before the router starts. It is per
+                // proxy, so it is set once for the rule, not once per application.
+                if (rule.IncludeChildren)
+                {
+                    if (engine.SetIncludeChildren(handle, true))
+                        information?.Invoke(index, "includeChildren set; descendants of its applications use this proxy");
+                    else
+                        warning?.Invoke(
+                            index,
+                            "failed to enable includeChildren; descendants of its applications are not routed through this proxy");
                 }
             }
 
