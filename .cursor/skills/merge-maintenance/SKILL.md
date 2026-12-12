@@ -10,6 +10,14 @@ rebase, cherry-pick, conflict resolution, or regression caused by integrating
 another branch. The always-on rule and AGENTS.md are sufficient and remain the
 primary policy; this document must never be a prerequisite for compliance.
 
+## Read first: merge history
+
+Before resolving a merge, read `history_readme.md` in this skill folder. It
+records lessons, best practices, and anti-patterns from earlier merges in this
+repository, including the debugging order for runtime failures and environment
+pitfalls (elevation, firewall rules, native handle index bases). After each
+merge, add an entry there.
+
 ## Pre-merge inventory
 
 Record before editing:
@@ -388,3 +396,4 @@ The merge is complete only when:
 - the read-only merge-maintenance check passes;
 - artifact/deployment identity is verified whenever output paths changed;
 - remaining hotspots and Windows/driver-only limitations are explicitly reported.
+- lessons from this merge are recorded in `history_readme.md` (this folder).
