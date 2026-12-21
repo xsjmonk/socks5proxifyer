@@ -8,6 +8,15 @@ credentials or machine-specific secrets.
 
 ## Merge log
 
+### 2026-12-21: `merge/1221` <- upstream `wiresock/proxifyre` v2.11.0 (`5c30454`)
+
+- Symptom: upstream v2.11.0 added MSI start-type preservation across upgrade and repair, a `Test-InstallerPackage.ps1` script, and a GUI "Startup type" selector with its test. The fork GUI has no selector. Upstream's `ProxiFyre/Program.cs` registers the service with `StartManually`; the fork's does not, so `ProxiFyre.exe install` would register Topshelf's default, Automatic.
+- Root cause (layer): engine install registration (`ProxiFyre/Program.cs`). The fork GUI calls `install` (`ProxiFyreUI/Infrastructure/ServiceManagement.cs:650`, `ProxiFyreUI/Forms/MainForm.cs:619`, `ConfigurationApplyCoordinator.cs:143`), so the Topshelf default reaches fork users.
+- Lesson: before choosing a seam for an upstream fix in a fork-owned file, check whether the fork calls that code path. If it does, take the exact upstream hunk: one 5-line `StartManually` hunk, the smallest future conflict surface. Upstream's GUI selector and its test depend on `ProxiFyreUI.Infrastructure` types the fork does not have, so they were not taken; record that gap. Right after `git merge --no-commit`, restore fork-owned paths with `git checkout HEAD -- <path>` and run `git diff origin/main -- <paths>`, which must be empty. A clean auto-merge leaked upstream GUI files again. Docs that link to the GUI selector must be re-pointed (`services.msc`, `sc config`), or they become dead links to a missing `gui.md` anchor.
+- Guard: `Test-MergeMaintenance.ps1 -VerifyConfigurationSchema` passes. `ProxiFyre.Tests` 1009 passed, 0 failed. The solution Release x64 rebuild has 0 errors; the 3 warnings (C4819 in `netlib/src/proxy/socks_local_router.h`, C4244 in `netlib-tests`) are in files this merge did not change. `Test-ArtifactProvenance.ps1` passes on `Build\exe` (`ProxiFyre.exe` and `socksify.dll` 2.11.0). The NLog pin `BC73462D...` matches `ProxiFyre/NLog.config`, which equals `origin/main`.
+- Not verified: the MSI install and the deferred `sc.exe config` start-type actions, and runtime service registration after `ProxiFyre.exe install` (the `StartManually` effect). The solution build compiles `Package.wxs` only.
+- Gap recorded: the GUI "Startup type" selector and `ServiceStartTypeTests.cs` were not taken (fork GUI authority).
+
 ### 2026-12-12: `merge/1211` from upstream `wiresock/proxifyre` v2.10.0
 
 - Feature: per-rule `includeChildren` (upstream issue #198).
